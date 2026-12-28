@@ -4,15 +4,17 @@ using UnityEngine;
 
 public class Player : MonoBehaviour
 {
+    public PlayerSprite playerSprite;
+    public WaterDetector waterDetector;
+
     [Header("Movement")]
     public float moveSpeed = 6f;
     public float jumpForce = 10f;
     public float downwardForce = 1f;
-    public float coyoteTime = 1f;
-    public bool canCoyoteJump = false;
     public Rigidbody2D rb;
-
-    private Coroutine coyote;
+    
+    [Header("Water")]
+    public float bobbingForce = 1f;
 
     [Header("Checks")]
     public LayerMask groundLayer;
@@ -39,6 +41,7 @@ public class Player : MonoBehaviour
     void Update()
     {
         horizontal = Input.GetAxisRaw("Horizontal");
+        playerSprite.DecideFlip(horizontal);
 
         isGrounded = CheckGround();
         huggingWall = CheckWall();
@@ -49,6 +52,14 @@ public class Player : MonoBehaviour
         {
             Jump();
         }
+
+        playerSprite.CheckState(horizontal);
+
+                
+        if(waterDetector.inWater)
+        {
+            rb.AddForce(Vector2.up * bobbingForce, ForceMode2D.Impulse);
+        }
     }
 
     void FixedUpdate()
@@ -58,19 +69,15 @@ public class Player : MonoBehaviour
 
     public void Jump()
     {
-        if(!isGrounded && !canCoyoteJump) return;
+        if(!isGrounded) return;
 
         Vector2 force = new Vector2(0, jumpForce);
 
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0);
 
         rb.AddForce(force, ForceMode2D.Impulse);
-        canCoyoteJump = false;
-        if(coyote != null) 
-        {
-            StopCoroutine(coyote);
-            coyote = null;
-        }
+
+        playerSprite.JumpSprite();
     }
 
     void HugWall()
@@ -79,7 +86,7 @@ public class Player : MonoBehaviour
 
         if(horizontal == huggingWallValue || huggingWallValue == 2) horizontal = 0;
 
-        if(downwardForce == 0 || rb.linearVelocity.y > 0) return;
+        if(downwardForce == 0) return;
 
         Vector2 force = new Vector2(0, downwardForce);
         rb.AddForce(force, ForceMode2D.Force);
@@ -90,27 +97,20 @@ public class Player : MonoBehaviour
         RaycastHit2D hit = Physics2D.Raycast(leftDetector.position, Vector2.down, checkRange, groundLayer);
         RaycastHit2D hit2 = Physics2D.Raycast(rightDetector.position, Vector2.down, checkRange, groundLayer);
 
-        if(hit.collider != null || hit2.collider != null) 
+        if(hit.collider != null || hit2.collider != null)
         {
-            canCoyoteJump = true;
-            if(coyote != null) 
-            {
-                StopCoroutine(coyote);
-                coyote = null;
-            }
             return true;
         }
 
-        if(coyote == null) coyote = StartCoroutine(CoyoteTimeCounter());
         return false;
     }
 
     bool CheckWall()
     {
-        if(isGrounded) return false;
+        // if(isGrounded) return false;
 
-        RaycastHit2D hit = Physics2D.Raycast(bottomDetector.position, Vector2.right, checkRange, groundLayer);
-        RaycastHit2D hit2 = Physics2D.Raycast(bottomDetector.position, Vector2.left, checkRange, groundLayer);
+        RaycastHit2D hit = Physics2D.Raycast(bottomDetector.position, Vector2.right, wallCheckRange, groundLayer);
+        RaycastHit2D hit2 = Physics2D.Raycast(bottomDetector.position, Vector2.left, wallCheckRange, groundLayer);
 
         if(hit.collider != null || hit2.collider != null) 
         {
@@ -122,12 +122,5 @@ public class Player : MonoBehaviour
         }
 
         return false;
-    }
-
-    IEnumerator CoyoteTimeCounter()
-    {
-        yield return new WaitForSeconds(coyoteTime);
-        canCoyoteJump = false;
-        coyote = null;
     }
 }
